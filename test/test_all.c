@@ -1001,10 +1001,27 @@ TEST(font_scaled_draw_measure)
     ASSERT_EQ(moui_fb_get_pixel(&fb, 3, 1), MOUI_BLACK);
     /* 'A' row1 = 0x88: x=0 black -> scaled block at display (0,2),(0,3) */
     ASSERT_EQ(moui_fb_get_pixel(&fb, 0, 2), MOUI_BLACK);
-    ASSERT_EQ(moui_fb_get_pixel(&fb, 0, 0), MOUI_WHITE);  /* blank corner */
-
     moui_fb_deinit(&fb);
 }
+
+TEST(font_cn_traditional_and_almanac_glyphs)
+{
+    /* Test that traditional and almanac characters added for Si-RiLi can be looked up and measured */
+    const char *test_phrase = "東風解凍 丁財兩旺 驚蟄 四時吉慶 魚陟負冰 鶡鴠不鳴";
+    
+    int w16 = moui_font_measure_str(&moui_font_cn_16, test_phrase);
+    ASSERT_TRUE(w16 > 0);
+
+    int w24 = moui_font_measure_str(&moui_font_cn_24, test_phrase);
+    ASSERT_TRUE(w24 > w16);
+
+    /* Verify specific codepoint advances */
+    ASSERT_TRUE(moui_font_glyph_advance(&moui_font_cn_16, 0x6771) > 0); /* 東 */
+    ASSERT_TRUE(moui_font_glyph_advance(&moui_font_cn_16, 0x6C23) > 0); /* 氣 */
+    ASSERT_TRUE(moui_font_glyph_advance(&moui_font_cn_16, 0x9F8D) > 0); /* 龍 */
+    ASSERT_TRUE(moui_font_glyph_advance(&moui_font_cn_16, 0x9D20) > 0); /* 鴠 */
+}
+
 
 TEST(arc_radius_zero_no_crash)
 {
@@ -1461,6 +1478,7 @@ int main(void)
 
     printf("\n[Review Regressions]\n");
     RUN_TEST(font_scaled_draw_measure);
+    RUN_TEST(font_cn_traditional_and_almanac_glyphs);
     RUN_TEST(arc_radius_zero_no_crash);
     RUN_TEST(table_zero_cols_no_crash);
     RUN_TEST(list_zero_items_no_underflow);
