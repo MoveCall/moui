@@ -167,6 +167,10 @@ menu "Moui Configuration"
             bool "SSD1677 E-Paper (280x480, SPI)"
             default n
 
+        config MOUI_USE_DRV_SSD1608
+            bool "SSD1608 / IL3820 E-Paper (200x200 / 250x122, SPI)"
+            default n
+
         config MOUI_USE_DRV_CST836U
             bool "CST836U Capacitive Touch (I2C)"
             default n

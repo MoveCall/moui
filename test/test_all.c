@@ -1,5 +1,6 @@
 #include "moui_test.h"
 #include "../src/moui.h"
+#include "drivers/moui_drv_ssd1608.h"
 
 /* ── Framebuffer tests ── */
 
@@ -1022,6 +1023,85 @@ TEST(font_cn_traditional_and_almanac_glyphs)
     ASSERT_TRUE(moui_font_glyph_advance(&moui_font_cn_16, 0x9D20) > 0); /* 鴠 */
 }
 
+/* Mock callbacks for SSD1608 */
+typedef struct {
+    int cmd_count;
+    int data_count;
+    int busy_count;
+    int reset_count;
+    uint8_t last_cmd;
+} mock_ssd1608_ctx_t;
+
+static void mock_ssd1608_cmd(uint8_t cmd, void *user)
+{
+    mock_ssd1608_ctx_t *ctx = (mock_ssd1608_ctx_t *)user;
+    ctx->cmd_count++;
+    ctx->last_cmd = cmd;
+}
+
+static void mock_ssd1608_data(const uint8_t *data, uint32_t len, void *user)
+{
+    (void)data;
+    mock_ssd1608_ctx_t *ctx = (mock_ssd1608_ctx_t *)user;
+    ctx->data_count += (int)len;
+}
+
+static void mock_ssd1608_wait_busy(void *user)
+{
+    mock_ssd1608_ctx_t *ctx = (mock_ssd1608_ctx_t *)user;
+    ctx->busy_count++;
+}
+
+static void mock_ssd1608_reset(void *user)
+{
+    mock_ssd1608_ctx_t *ctx = (mock_ssd1608_ctx_t *)user;
+    ctx->reset_count++;
+}
+
+TEST(drv_ssd1608_basic)
+{
+    mock_ssd1608_ctx_t mock = {0};
+    moui_ssd1608_cfg_t cfg = {
+        .write_cmd = mock_ssd1608_cmd,
+        .write_data = mock_ssd1608_data,
+        .wait_busy = mock_ssd1608_wait_busy,
+        .hw_reset = mock_ssd1608_reset,
+        .user = &mock,
+        .width = 200,
+        .height = 200,
+        .fast_partial = false,
+    };
+
+    moui_drv_ssd1608_t drv;
+    ASSERT_EQ(moui_drv_ssd1608_init(&drv, &cfg), 0);
+    ASSERT_EQ(mock.reset_count, 1);
+    ASSERT_TRUE(mock.cmd_count > 0);
+
+    moui_backend_t *be = moui_drv_ssd1608_backend(&drv);
+    ASSERT_TRUE(be != NULL);
+    ASSERT_EQ(be->width, 200);
+    ASSERT_EQ(be->height, 200);
+
+    /* Draw pixel and flush */
+    moui_be_set_pixel(be, 10, 10, MOUI_BLACK);
+    ASSERT_EQ(moui_be_get_pixel(be, 10, 10), MOUI_BLACK);
+
+    int prev_data = mock.data_count;
+    moui_be_flush(be);
+    ASSERT_TRUE(mock.data_count > prev_data);
+    ASSERT_EQ(mock.busy_count, 1);
+
+    /* Test set_partial and sleep */
+    moui_drv_ssd1608_set_partial(&drv, true);
+    ASSERT_EQ(drv.current_mode, 1);
+
+    moui_drv_ssd1608_sleep(&drv);
+    ASSERT_EQ(mock.last_cmd, 0x10);
+
+    moui_drv_ssd1608_deinit(&drv);
+}
+
+
 
 TEST(arc_radius_zero_no_crash)
 {
@@ -1487,6 +1567,7 @@ int main(void)
     RUN_TEST(spinner_bad_format_is_safe);
     RUN_TEST(focus_remove_and_reset);
     RUN_TEST(event_bus_null_handler_rejected);
+    RUN_TEST(drv_ssd1608_basic);
 
     TEST_REPORT();
 }

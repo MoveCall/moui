@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/语言-C11-blue.svg" alt="Language">
   <img src="https://img.shields.io/badge/ESP--IDF-%3E%3Dv5.0-red.svg" alt="ESP-IDF">
   <img src="https://img.shields.io/badge/开源协议-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/单元测试-71%2F71%20PASS-brightgreen.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/单元测试-73%2F73%20PASS-brightgreen.svg" alt="Tests">
   <img src="https://img.shields.io/badge/内存开销-%3C18KB-orange.svg" alt="RAM">
 </p>
 
@@ -43,7 +43,7 @@ ESP 组件库索引: `movecall/moui`
 ```yaml
 # idf_component.yml
 dependencies:
-  movecall/moui: "^0.1.10"
+  movecall/moui: "^0.1.11"
 ```
 
 ## ⚡ 极简上手示例 ("Hello Moui")
@@ -75,7 +75,7 @@ void app_init(moui_screen_mgr_t *mgr) {
 - **4 大现代化 UI 架构**：Flexbox 弹性布局 (`moui_layout_flex`)、Anchor 锚点约束 (`moui_anchor`)、Reactive 响应式数据绑定 (`moui_property`)、Timeline 关键帧动画 (`moui_timeline`)
 - **流畅 50 fps 动画引擎**：支持 10 种缓动曲线 + 链式/并行动画组 + 渐进式 Lerp 平滑过渡
 - **跨平台一致性**：同一套 UI C 语言代码无缝运行于嵌入式 MCU 及 SDL2 桌面模拟器
-- **10 款内置显示驱动**：SSD1306 / SSD1309 / SH1106 / ST7565 / ST7567 / ST7920 / UC1701 / UC8151 / SSD1677 / ST7305
+- **11 款内置显示驱动**：SSD1306 / SSD1309 / SH1106 / ST7565 / ST7567 / ST7920 / UC1701 / UC8151 / SSD1677 / SSD1608 / ST7305
 - **Kconfig 可裁剪架构**：通过 `idf.py menuconfig` 自由选择按需打包的控件、驱动与字体
 - **字体 Dropback 降级链**：通过 `moui_font_set_fallback()` 实现 CJK 中英文自动混排渲染
 - **后端抽象设计**：`moui_backend_t` 统一接口，支持 Full-FB 全帧缓冲与 Page-Buffer 页缓冲双模式

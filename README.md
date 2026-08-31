@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/C-C11-blue.svg" alt="Language">
   <img src="https://img.shields.io/badge/ESP--IDF-%3E%3Dv5.0-red.svg" alt="ESP-IDF">
   <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/Tests-71%2F71%20PASS-brightgreen.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-73%2F73%20PASS-brightgreen.svg" alt="Tests">
   <img src="https://img.shields.io/badge/RAM-%3C18KB-orange.svg" alt="RAM">
 </p>
 
@@ -43,7 +43,7 @@ ESP Component Registry: `movecall/moui`
 ```yaml
 # idf_component.yml
 dependencies:
-  movecall/moui: "^0.1.10"
+  movecall/moui: "^0.1.11"
 ```
 
 ## Minimal Example ("Hello Moui")
@@ -75,7 +75,7 @@ void app_init(moui_screen_mgr_t *mgr) {
 - **4 Modern Architecture Subsystems**: Flexbox layout (`moui_layout_flex`), Anchor constraints (`moui_anchor`), Reactive data binding (`moui_property`), Timeline animations (`moui_timeline`)
 - **Smooth 50 fps animation**: 10 easing functions + sequence/parallel groups + keyframe timelines
 - **Cross-platform**: same UI code runs on any MCU and SDL2 desktop simulator
-- **10 built-in display drivers**: SSD1306/SSD1309/SH1106/ST7565/ST7567/ST7920/UC1701/UC8151/SSD1677/ST7305
+- **11 built-in display drivers**: SSD1306/SSD1309/SH1106/ST7565/ST7567/ST7920/UC1701/UC8151/SSD1677/SSD1608/ST7305
 - **Kconfig trimming**: `idf.py menuconfig` to pick only the widgets/drivers/fonts you need
 - **Font fallback chain**: auto CJK/Latin mixed rendering with `moui_font_set_fallback()`
 - **Backend abstraction**: `moui_backend_t` interface + Full-FB / Page-Buffer modes
