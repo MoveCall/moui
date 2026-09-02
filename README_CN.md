@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/语言-C11-blue.svg" alt="Language">
   <img src="https://img.shields.io/badge/ESP--IDF-%3E%3Dv5.0-red.svg" alt="ESP-IDF">
   <img src="https://img.shields.io/badge/开源协议-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/单元测试-73%2F73%20PASS-brightgreen.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/单元测试-74%2F74%20PASS-brightgreen.svg" alt="Tests">
   <img src="https://img.shields.io/badge/内存开销-%3C18KB-orange.svg" alt="RAM">
 </p>
 
@@ -43,7 +43,7 @@ ESP 组件库索引: `movecall/moui`
 ```yaml
 # idf_component.yml
 dependencies:
-  movecall/moui: "^0.1.11"
+  movecall/moui: "^0.1.12"
 ```
 
 ## ⚡ 极简上手示例 ("Hello Moui")

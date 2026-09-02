@@ -8,11 +8,12 @@
 // tx_buf / gray planes feed SPI DMA → must stay in internal DMA-capable RAM
 // (DMA straight from PSRAM is unreliable here and shows up as stripes).
 #if defined(CONFIG_SPIRAM)
-#define DRV_CALLOC(n, sz) heap_caps_calloc(n, sz, MALLOC_CAP_SPIRAM)
+#define DRV_CALLOC(n, sz) heap_caps_calloc(n, sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#define DRV_MALLOC(sz)    heap_caps_malloc(sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #else
 #define DRV_CALLOC(n, sz) heap_caps_calloc(n, sz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
-#endif
 #define DRV_MALLOC(sz)    heap_caps_malloc(sz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)
+#endif
 #define DRV_FREE(p)       heap_caps_free(p)
 #else
 #define DRV_CALLOC(n, sz) calloc(n, sz)
@@ -99,7 +100,11 @@ static inline void cmd(moui_drv_ssd1677_t *drv, uint8_t c)
 
 static inline void data_byte(moui_drv_ssd1677_t *drv, uint8_t d)
 {
-    drv->cfg.write_data_byte(d, drv->cfg.user);
+    if (drv->cfg.write_data_byte) {
+        drv->cfg.write_data_byte(d, drv->cfg.user);
+    } else if (drv->cfg.write_data) {
+        drv->cfg.write_data(&d, 1, drv->cfg.user);
+    }
 }
 
 static inline void data(moui_drv_ssd1677_t *drv, const uint8_t *d, uint32_t len)
@@ -109,7 +114,9 @@ static inline void data(moui_drv_ssd1677_t *drv, const uint8_t *d, uint32_t len)
 
 static inline void ssd1677_wait(moui_drv_ssd1677_t *drv)
 {
-    drv->cfg.wait_busy(drv->cfg.user);
+    if (drv->cfg.wait_busy) {
+        drv->cfg.wait_busy(drv->cfg.user);
+    }
 }
 
 /* ── Update sequence builder ──────────────────────────────────────────── */
@@ -285,14 +292,14 @@ static void split_gray_planes(const uint8_t *gray2bpp, uint8_t *plane1, uint8_t 
             int mono_idx = gray_pos >> 3;
             uint8_t mono_mask = 0x80 >> (gray_pos & 7);
 
-            /* 4G LUT mapping:
-             *   L0: (0x24=0, 0x26=0) → white
-             *   L1: (0x24=0, 0x26=1) → light grey
-             *   L2: (0x24=1, 0x26=0) → dark grey
-             *   L3: (0x24=1, 0x26=1) → black
-             * plane1 → 0x24 = bit1 of val, plane2 → 0x26 = bit0 of val */
-            if (val & 0x02) plane1[mono_idx] |= mono_mask;
-            if (val & 0x01) plane2[mono_idx] |= mono_mask;
+            /* GxEPD2_4G 4-level mapping:
+             *   MOUI_WHITE (0): RAM1=0, RAM2=0
+             *   MOUI_LGRAY (1): RAM1=1, RAM2=0
+             *   MOUI_DGRAY (2): RAM1=0, RAM2=1
+             *   MOUI_BLACK (3): RAM1=1, RAM2=1
+             * plane1 -> 0x24, plane2 -> 0x26 */
+            if (val == 1 || val == 3) plane1[mono_idx] |= mono_mask;
+            if (val == 2 || val == 3) plane2[mono_idx] |= mono_mask;
         }
     }
 }
@@ -331,6 +338,34 @@ static dirty_rect_t calc_dirty_rect(const uint8_t *cur, const uint8_t *prev,
     };
 }
 
+static void write_rect_from_packed(moui_drv_ssd1677_t *drv, uint8_t ram_cmd,
+                                   const uint8_t *packed, dirty_rect_t dr)
+{
+    int stride_full = drv->phys_w / 8;
+    int stride_dr = dr.w / 8;
+    set_ram_area(drv, dr.x, dr.y, dr.w, dr.h);
+    cmd(drv, ram_cmd);
+    for (int y = 0; y < dr.h; y++) {
+        int src_off = (dr.y + y) * stride_full + dr.x / 8;
+        data(drv, packed + src_off, stride_dr);
+    }
+}
+
+static void write_rect_from_moui(moui_drv_ssd1677_t *drv, uint8_t ram_cmd,
+                                 const uint8_t *pixels, dirty_rect_t dr)
+{
+    int stride_full = drv->phys_w / 8;
+    int stride_dr = dr.w / 8;
+    set_ram_area(drv, dr.x, dr.y, dr.w, dr.h);
+    cmd(drv, ram_cmd);
+    for (int y = 0; y < dr.h; y++) {
+        int src_off = (dr.y + y) * stride_full + dr.x / 8;
+        for (int b = 0; b < stride_dr; b++) {
+            data_byte(drv, ~pixels[src_off + b]);
+        }
+    }
+}
+
 /* ── hw_flush — called by moui_backend_fb_t ───────────────────────────── */
 
 static void ssd1677_hw_flush(const uint8_t *pixels, uint32_t len, void *user)
@@ -347,22 +382,27 @@ static void ssd1677_hw_flush(const uint8_t *pixels, uint32_t len, void *user)
 
         split_gray_planes(pixels, drv->plane1, drv->plane2, pw, ph);
 
-        set_ram_area(drv, 0, 0, pw, ph);
-        cmd(drv, 0x24);
-        data(drv, drv->plane1, mono_len);
-
+        /* 1. Write RAM2 (0x26) */
         set_ram_area(drv, 0, 0, pw, ph);
         cmd(drv, 0x26);
         data(drv, drv->plane2, mono_len);
 
+        /* 2. Write RAM1 (0x24) */
+        set_ram_area(drv, 0, 0, pw, ph);
+        cmd(drv, 0x24);
+        data(drv, drv->plane1, mono_len);
+
+        /* 3. Display Update Control: enable dual plane operation */
         cmd(drv, 0x21);
         data_byte(drv, 0x00);
         data_byte(drv, 0x00);
 
-        update_trigger(drv, SEQ_POWER_ON | SSD1677_SEQ_DISPLAY | SEQ_POWER_OFF);
+        /* 4. Trigger 4G Refresh: 0xC7 (GxEPD2_4G standard sequence) */
+        update_trigger(drv, 0xC7);
         drv->analog_enabled = false;
         drv->initial_refresh = false;
-        memcpy(drv->prev_buf, pixels, len);
+        if (drv->prev_buf)
+            memcpy(drv->prev_buf, pixels, len);
         return;
     }
 
@@ -418,37 +458,16 @@ static void ssd1677_hw_flush(const uint8_t *pixels, uint32_t len, void *user)
         drv->partial_count = 0;
     } else {
         if (drv->cfg.anti_ghosting) {
-            /* Anti-ghosting: invert-then-restore to reduce residual image */
-            int stride_full = pw / 8;
-            int stride_dr = dr.w / 8;
-
-            set_ram_area(drv, dr.x, dr.y, dr.w, dr.h);
-            cmd(drv, 0x24);
-            for (int y = 0; y < dr.h; y++) {
-                int src_off = (dr.y + y) * stride_full + dr.x / 8;
-                for (int b = 0; b < stride_dr; b++)
-                    data_byte(drv, ~send_buf[src_off + b]);
-            }
+            write_rect_from_moui(drv, 0x24, pixels, dr);
             update_partial(drv);
         }
 
-        int stride_full = pw / 8;
-        int stride_dr = dr.w / 8;
-
-        set_ram_area(drv, dr.x, dr.y, dr.w, dr.h);
-        cmd(drv, 0x24);
-        for (int y = 0; y < dr.h; y++) {
-            int src_off = (dr.y + y) * stride_full + dr.x / 8;
-            data(drv, send_buf + src_off, stride_dr);
-        }
+        /* 1. Write previous frame (old plane baseline) to RAM 0x26 */
+        write_rect_from_moui(drv, 0x26, drv->prev_buf, dr);
+        /* 2. Write current frame (new plane target) to RAM 0x24 */
+        write_rect_from_packed(drv, 0x24, send_buf, dr);
+        /* 3. Trigger partial update */
         update_partial(drv);
-
-        set_ram_area(drv, dr.x, dr.y, dr.w, dr.h);
-        cmd(drv, 0x26);
-        for (int y = 0; y < dr.h; y++) {
-            int src_off = (dr.y + y) * stride_full + dr.x / 8;
-            data(drv, send_buf + src_off, stride_dr);
-        }
 
         drv->partial_count++;
     }
@@ -480,7 +499,9 @@ static void ssd1677_init_display(moui_drv_ssd1677_t *drv)
     const int w = drv->phys_w;
     const int h = drv->phys_h;
 
-    drv->cfg.hw_reset(drv->cfg.user);
+    if (drv->cfg.hw_reset) {
+        drv->cfg.hw_reset(drv->cfg.user);
+    }
 
     cmd(drv, 0x12);
     ssd1677_wait(drv);

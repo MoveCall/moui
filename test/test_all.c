@@ -1,6 +1,7 @@
 #include "moui_test.h"
 #include "../src/moui.h"
 #include "drivers/moui_drv_ssd1608.h"
+#include "drivers/moui_drv_ssd1677.h"
 
 /* ── Framebuffer tests ── */
 
@@ -1101,6 +1102,100 @@ TEST(drv_ssd1608_basic)
     moui_drv_ssd1608_deinit(&drv);
 }
 
+/* Mock callbacks for SSD1677 */
+typedef struct {
+    int cmd_count;
+    int data_count;
+    int busy_count;
+    uint8_t last_cmd;
+    uint8_t last_data;
+    uint8_t cmd_0x22_param;
+} mock_ssd1677_ctx_t;
+
+static void mock_ssd1677_cmd(uint8_t cmd, void *user)
+{
+    mock_ssd1677_ctx_t *ctx = (mock_ssd1677_ctx_t *)user;
+    ctx->cmd_count++;
+    ctx->last_cmd = cmd;
+}
+
+static void mock_ssd1677_data(const uint8_t *data, uint32_t len, void *user)
+{
+    mock_ssd1677_ctx_t *ctx = (mock_ssd1677_ctx_t *)user;
+    ctx->data_count += (int)len;
+    if (len > 0) {
+        ctx->last_data = data[len - 1];
+        if (ctx->last_cmd == 0x22) {
+            ctx->cmd_0x22_param = data[0];
+        }
+    }
+}
+
+static void mock_ssd1677_wait_busy(void *user)
+{
+    mock_ssd1677_ctx_t *ctx = (mock_ssd1677_ctx_t *)user;
+    ctx->busy_count++;
+}
+
+TEST(drv_ssd1677_4grayscale)
+{
+    mock_ssd1677_ctx_t mock = {0};
+    moui_ssd1677_cfg_t cfg = {
+        .write_cmd = mock_ssd1677_cmd,
+        .write_data = mock_ssd1677_data,
+        .wait_busy = mock_ssd1677_wait_busy,
+        .user = &mock,
+        .width = 80,
+        .height = 40,
+        .grayscale = true,
+    };
+
+    moui_drv_ssd1677_t drv;
+    ASSERT_EQ(moui_drv_ssd1677_init(&drv, &cfg), 0);
+    ASSERT_TRUE(drv.plane1 != NULL);
+    ASSERT_TRUE(drv.plane2 != NULL);
+
+    moui_backend_t *be = moui_drv_ssd1677_backend(&drv);
+    ASSERT_TRUE(be != NULL);
+    ASSERT_EQ(be->width, 80);
+    ASSERT_EQ(be->height, 40);
+
+    moui_be_set_pixel(be, 0, 0, MOUI_WHITE);
+    moui_be_set_pixel(be, 1, 0, MOUI_LGRAY);
+    moui_be_set_pixel(be, 2, 0, MOUI_DGRAY);
+    moui_be_set_pixel(be, 3, 0, MOUI_BLACK);
+
+    moui_be_flush(be);
+
+    /* Check plane1 (RAM1 0x24) and plane2 (RAM2 0x26):
+     * GxEPD2_4G mapping:
+     * WHITE:  plane1=0, plane2=0 (bit 7)
+     * LGRAY:  plane1=1, plane2=0 (bit 6)
+     * DGRAY:  plane1=0, plane2=1 (bit 5)
+     * BLACK:  plane1=1, plane2=1 (bit 4)
+     */
+    uint8_t b1 = drv.plane1[0];
+    uint8_t b2 = drv.plane2[0];
+
+    ASSERT_EQ((b1 >> 7) & 1, 0); /* WHITE */
+    ASSERT_EQ((b2 >> 7) & 1, 0);
+
+    ASSERT_EQ((b1 >> 6) & 1, 1); /* LGRAY */
+    ASSERT_EQ((b2 >> 6) & 1, 0);
+
+    ASSERT_EQ((b1 >> 5) & 1, 0); /* DGRAY */
+    ASSERT_EQ((b2 >> 5) & 1, 1);
+
+    ASSERT_EQ((b1 >> 4) & 1, 1); /* BLACK */
+    ASSERT_EQ((b2 >> 4) & 1, 1);
+
+    /* Verify 4G trigger sequence sent was 0xC7 */
+    ASSERT_EQ(mock.cmd_0x22_param, 0xC7);
+
+    moui_drv_ssd1677_deinit(&drv);
+}
+
+
 
 
 TEST(arc_radius_zero_no_crash)
@@ -1568,6 +1663,7 @@ int main(void)
     RUN_TEST(focus_remove_and_reset);
     RUN_TEST(event_bus_null_handler_rejected);
     RUN_TEST(drv_ssd1608_basic);
+    RUN_TEST(drv_ssd1677_4grayscale);
 
     TEST_REPORT();
 }

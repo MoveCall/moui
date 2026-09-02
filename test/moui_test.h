@@ -31,10 +31,10 @@ static int _test_fail = 0;
 } while(0)
 
 #define RUN_TEST(name) do { \
-    printf("  %-40s", #name); \
+    printf("  %-40s", #name); fflush(stdout); \
     int _before = _test_fail; \
     test_##name(); \
-    if (_test_fail == _before) { printf("PASS\n"); _test_pass++; } \
+    if (_test_fail == _before) { printf("PASS\n"); fflush(stdout); _test_pass++; } \
 } while(0)
 
 #define TEST_REPORT() do { \

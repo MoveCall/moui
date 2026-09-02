@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/C-C11-blue.svg" alt="Language">
   <img src="https://img.shields.io/badge/ESP--IDF-%3E%3Dv5.0-red.svg" alt="ESP-IDF">
   <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/Tests-73%2F73%20PASS-brightgreen.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-74%2F74%20PASS-brightgreen.svg" alt="Tests">
   <img src="https://img.shields.io/badge/RAM-%3C18KB-orange.svg" alt="RAM">
 </p>
 
@@ -43,7 +43,7 @@ ESP Component Registry: `movecall/moui`
 ```yaml
 # idf_component.yml
 dependencies:
-  movecall/moui: "^0.1.11"
+  movecall/moui: "^0.1.12"
 ```
 
 ## Minimal Example ("Hello Moui")
